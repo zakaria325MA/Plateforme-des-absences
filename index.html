@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App d'Lghyab - Suivi d'Assiduité</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Stats Modal -->
+    <div id="statsModal" class="modal-overlay">
+        <div class="modal-content glass" style="max-width: 800px; width: 95%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+                <h2 style="margin:0; font-size:1.5rem;">Tahlil l-Ghyab 📊</h2>
+                <button id="closeStatsModal" class="btn-text" style="font-size: 2rem; line-height: 1;">&times;</button>
+            </div>
+            <div style="height: 400px;">
+                <canvas id="absencesChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="backup-controls" style="position: absolute; top: 1rem; left: 1rem; display: flex; gap: 0.5rem; z-index: 10;">
+                <button id="exportBtn" class="btn-secondary" style="background: rgba(0,0,0,0.5); color: white; border: 1px solid rgba(255,255,255,0.2);" title="Telecharger Data">💾 Export</button>
+                <button id="importBtn" class="btn-secondary" style="background: rgba(0,0,0,0.5); color: white; border: 1px solid rgba(255,255,255,0.2);" title="Rodd Data">📂 Import</button>
+                <input type="file" id="importFile" accept=".json" style="display: none;">
+            </div>
+            <h1>App d'<span>Lghyab</span></h1>
+            <p>Gestion d'assiduité pour les professeurs</p>
+            <button id="openStatsBtn" class="btn-primary" style="margin-top: 10px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); width: auto; padding: 8px 20px;">
+                📊 Tahlil Mibyani
+            </button>
+        </header>
+        
+        <section class="class-management glass">
+            <h2><span class="icon">🏫</span> Manage l-Aqsam</h2>
+            <div class="class-controls">
+                <form id="addClassForm">
+                    <input type="text" id="className" placeholder="Smya d l-qism (e.g. 6ème 1)..." required>
+                    <button type="submit" class="btn-primary">Zid Qism</button>
+                </form>
+                <div class="class-selector-wrapper">
+                    <label for="classSelect">Chhtar l-qism:</label>
+                    <select id="classSelect">
+                        <!-- Classes will be loaded here -->
+                    </select>
+                    <button id="editClassBtn" class="btn-edit-class" title="Tbdal smya d l-qism">
+                        <span class="icon">✏️</span>
+                    </button>
+                    <button id="deleteClassBtn" class="btn-delete" title="M7i had l-qism">
+                        <span class="icon">🗑️</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="add-student-section glass">
+            <h2><span class="icon">👤</span> Zid Tilmid</h2>
+            <form id="addStudentForm">
+                <div class="input-group">
+                    <textarea id="studentNameInput" placeholder="Smiyat t-tlamd (fari9hom b ',' awla f ster jdid)..." rows="1"></textarea>
+                    <button type="submit" id="addBtn">Zid</button>
+                </div>
+            </form>
+        </section>
+        
+        <div class="main-content">
+            <section class="student-list-section glass">
+                <div class="section-header">
+                    <h2><span class="icon">📋</span> List dyal Tlamd</h2>
+                    <span id="studentCount" class="badge">0 Tlamd</span>
+                </div>
+                
+                <div class="search-box">
+                    <input type="text" id="globalSearch" placeholder="Rchercher tilmid ou qism (e.g. Ali, 6ème)...">
+                </div>
+
+                <div id="studentList" class="student-list">
+                    <!-- Students will be added here -->
+                    <div class="empty-state">
+                        <p>Ba9i mazidti hta tilmid.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="stats-section glass">
+                <h2><span class="icon">📊</span> Statistiques</h2>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Total Ghyab</span>
+                        <span id="totalAbsences" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-card highlight">
+                        <span class="stat-label">Tilmid Lghayeb bzaf</span>
+                        <span id="mostAbsent" class="stat-value">-</span>
+                    </div>
+                </div>
+                <button id="resetData" class="btn-secondary">Reset Data</button>
+            </section>
+        </div>
+    </div>
+
+    <!-- Modal for Hours Selection -->
+    <div id="hoursModal" class="modal-overlay">
+        <div class="modal-content glass">
+            <h2>Chhal mn sa3a ghyab?</h2>
+            <div class="date-selection" style="margin-bottom: 1rem; text-align: left;">
+                <label for="absenceDateInput" style="display:block; color:var(--text-gray); font-size:0.9rem; margin-bottom:0.5rem;">Tarikh w L-weqt (Date & Heure):</label>
+                <input type="datetime-local" id="absenceDateInput" style="width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); color: white; padding: 0.8rem; border-radius: 12px; font-family: 'Outfit', sans-serif;">
+            </div>
+            <div class="hours-options">
+                <button class="hour-btn" data-hours="1">1 Sa3a</button>
+                <button class="hour-btn" data-hours="2">2 Sway3</button>
+                <button class="hour-btn" data-hours="4">4 Sway3</button>
+                <button class="hour-btn" data-hours="8">8 Sway3</button>
+            </div>
+            <div class="custom-hours">
+                <input type="number" id="customHoursInput" placeholder="Sway3 okhra..." min="1">
+                <button id="submitCustomHours" class="btn-primary">OK</button>
+            </div>
+            <div class="justification-option" style="margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px;">
+                <input type="checkbox" id="isJustifiedInput" style="width: 20px; height: 20px; accent-color: var(--accent);">
+                <label for="isJustifiedInput" style="cursor: pointer;">Wach Mberrer? (Justifié)</label>
+            </div>
+            <button id="closeModal" class="btn-text">Annuler</button>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div id="historyModal" class="modal-overlay">
+        <div class="modal-content glass" style="max-width: 500px; width: 95%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+                <h2 style="margin:0; font-size:1.5rem;">Rojistre d Ghyab 📅</h2>
+                <button id="closeHistoryModal" class="btn-text" style="font-size: 2rem; line-height: 1;">&times;</button>
+            </div>
+            
+            <h3 id="historyStudentName" style="color: var(--primary); margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">Student Name</h3>
+            
+            <div class="history-list" id="historyList" style="max-height: 400px; overflow-y: auto; text-align: left; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
+                <!-- History items will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Student Modal -->
+    <div id="editStudentModal" class="modal-overlay">
+        <div class="modal-content glass">
+            <h2>T3dil T-tilmid ✏️</h2>
+            <div style="margin-bottom: 1rem; text-align: left;">
+                <label style="display:block; color:var(--text-gray); margin-bottom:0.5rem;">Smya (Nom Complet):</label>
+                <input type="text" id="editStudentNameInput" style="width: 100%;">
+            </div>
+            <div style="margin-bottom: 2rem; text-align: left;">
+                <label style="display:block; color:var(--text-gray); margin-bottom:0.5rem;">Nemra d Wali (Tél Tuteur):</label>
+                <input type="tel" id="editStudentPhoneInput" placeholder="06..." style="width: 100%;">
+            </div>
+            <div style="display:flex; gap:1rem; justify-content:center;">
+                <button id="saveStudentEditBtn" class="btn-primary">Enregistrer</button>
+                <button id="cancelStudentEditBtn" class="btn-text">Annuler</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Iltizam Print Template (Hidden by default) -->
+    <!-- Iltizam Print Template (Refined) -->
+    <div id="iltizamTemplate" class="iltizam-print-container">
+        <div class="iltizam-page">
+            <!-- Header -->
+            <div class="header-section">
+                <div class="logo-box">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQDKWaa7VfQfQHughbUupyibbhKv9_C2RHcEg&s" alt="OFPPT Logo" class="ofppt-logo-print">
+                </div>
+                <div class="header-titles">
+                    <h4 class="ar">المملكة المغربية</h4>
+                    <h5 class="fr">ROYAUME DU MAROC</h5>
+                    <div class="divider-line"></div>
+                    <h4 class="ar">مكتب التكوين المهني وإنعاش الشغل</h4>
+                    <h5 class="fr">Office de la Formation Professionnelle<br>et de la Promotion du Travail</h5>
+                    <h4 class="ar" style="margin-top:10px;">مكتب التكوين المهني وإنعاش الشغل بأزيلال</h4>
+                    <h5 class="fr">CFPS AZILAL</h5>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="document-title">
+                <h1>إلــــتــــزام</h1>
+                <h2>ENGAGEMENT</h2>
+            </div>
+
+            <!-- Student Info Section -->
+            <div class="form-grid">
+                <div class="form-row">
+                    <div class="label-col">
+                        <p class="ar">أنا الموقع(ة) أسفله:</p>
+                        <p class="fr">Je soussigné(e):</p>
+                    </div>
+                    <div class="value-col">
+                        <p class="fill-line"><span id="printStudentName" class="data-inject"></span></p>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="label-col">
+                        <p class="ar">المتدرب(ة) بمجموعة:</p>
+                        <p class="fr">Stagiaire au groupe:</p>
+                    </div>
+                    <div class="value-col">
+                        <p class="fill-line"><span id="printStudentClass" class="data-inject"></span></p>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="label-col">
+                        <p class="ar">رقم البطاقة الوطنية:</p>
+                        <p class="fr">C.I.N N°:</p>
+                    </div>
+                    <div class="value-col">
+                        <p class="fill-line">.................................................</p>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="label-col">
+                        <p class="ar">هاتف الولي:</p>
+                        <p class="fr">Tél du Tuteur:</p>
+                    </div>
+                    <div class="value-col">
+                        <p class="fill-line"><span id="printStudentPhone" class="data-inject"></span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Body Text -->
+            <div class="legal-text">
+                <div class="text-block ar">
+                    <p>
+                        أشهد أنني التزمت بمتابعة التكوين بانتظام وباحترام القانون الداخلي للمؤسسة. وحيث أنني تغيبت بصفة غير مبررة لمدة <span class="bold-highlight" id="printTotalHours">..</span> ساعات.
+                    </p>
+                    <p>
+                        فإنني أتحمل كامل المسؤولية في حالة تكرار الغياب، وأقبل بالإجراءات الإدارية التي ستتخذ في حقي.
+                    </p>
+                </div>
+                <div class="text-block fr">
+                    <p>
+                        Je déclare m'engager à suivre la formation avec assiduité et à respecter le règlement intérieur. Ayant cumulé <span class="bold-highlight" id="printTotalHoursFR">..</span> heures d'absence non justifiées.
+                    </p>
+                    <p>
+                        J'assume l'entière responsabilité en cas de récidive et j'accepte les mesures administratives qui seront prises à mon encontre.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Signatures -->
+            <div class="signatures-section">
+                <div class="date-location">
+                    <p>Fait à Azilal, le: <span id="printCurrentDate"></span> :حرر بأزيلال في</p>
+                </div>
+                
+                <div class="sig-grid">
+                    <div class="sig-box">
+                        <p class="sig-title ar">توقيع المتدرب(ة)</p>
+                        <p class="sig-title fr">Signature du Stagiaire</p>
+                        <p class="read-approved">Lu et approuvé</p>
+                    </div>
+                    <div class="sig-box">
+                        <p class="sig-title ar">توقيع ولي الأمر</p>
+                        <p class="sig-title fr">Signature du Tuteur</p>
+                        <p class="read-approved">Lu et approuvé</p>
+                    </div>
+                    <div class="sig-box admin">
+                        <p class="sig-title ar">تأشيرة الإدارة</p>
+                        <p class="sig-title fr">Visa de l'Administration</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="doc-footer">
+                <p>CFPS AZILAL</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Disciplinary Report Template (Majlis Ta'dibi) -->
+    <div id="majlisTemplate" class="iltizam-print-container">
+        <div class="iltizam-page">
+            <!-- Header -->
+            <div class="header-section">
+                <div class="logo-box">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQDKWaa7VfQfQHughbUupyibbhKv9_C2RHcEg&s" alt="OFPPT Logo" class="ofppt-logo-print">
+                </div>
+                <div class="header-titles">
+                    <h4 class="ar">المملكة المغربية</h4>
+                    <h5 class="fr">ROYAUME DU MAROC</h5>
+                    <div class="divider-line"></div>
+                    <h4 class="ar">مكتب التكوين المهني وإنعاش الشغل</h4>
+                    <h5 class="fr">Office de la Formation Professionnelle<br>et de la Promotion du Travail</h5>
+                    <h4 class="ar" style="margin-top:10px;">مكتب التكوين المهني وإنعاش الشغل بأزيلال</h4>
+                    <h5 class="fr">CFPS AZILAL</h5>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="document-title" style="border: 2px solid black; padding: 10px; margin-bottom: 30px;">
+                <h1>إحالة على المجلس التأديبي</h1>
+                <h2>CONVOCATION AU CONSEIL DE DISCIPLINE</h2>
+            </div>
+
+            <!-- Content -->
+            <div class="legal-text" style="font-size: 14pt;">
+                <p class="ar" style="direction: rtl; text-align: right; margin-bottom: 20px;">
+                    يشهد مدير المعهد أن المتدرب(ة): <span id="majlisStudentName" class="bold-highlight data-inject">........</span>
+                </p>
+                <p class="fr">
+                    Le Directeur de l'établissement atteste que le stagiaire: <span id="majlisStudentNameFR" class="bold-highlight data-inject">........</span>
+                </p>
+                
+                <div style="margin: 30px 0; border-bottom: 1px dotted black;"></div>
+
+                <p class="ar" style="direction: rtl; text-align: right; margin-bottom: 20px;">
+                    المسجل(ة) بمجموعة: <span id="majlisClass" class="bold-highlight data-inject">........</span>
+                </p>
+                <p class="fr">
+                    Inscrit(e) au groupe: <span id="majlisClassFR" class="bold-highlight data-inject">........</span>
+                </p>
+
+                <div style="margin: 30px 0; border-bottom: 1px dotted black;"></div>
+
+                <p class="ar" style="direction: rtl; text-align: right; background: #eee; padding: 10px; border: 1px solid #ccc;">
+                    قد تجاوز(ت) الحد المسموح به من الغياب (<span id="majlisHours" class="bold-highlight">..</span> ساعة)، وبناءً عليه تقرر إحالته(ا) على المجلس التأديبي للنظر في وضعيته(ا).
+                </p>
+                <p class="fr" style="background: #eee; padding: 10px; border: 1px solid #ccc;">
+                    A dépassé le seuil d'absence autorisé (<span id="majlisHoursFR" class="bold-highlight">..</span> heures). Par conséquent, il/elle est renvoyé(e) devant le Conseil de Discipline pour statuer sur son cas.
+                </p>
+            </div>
+
+            <!-- Footer Signatures -->
+            <div class="signatures-section" style="margin-top: 80px;">
+                <div class="date-location">
+                    <p>Fait à Azilal, le: <span id="majlisDate"></span> :حرر بأزيلال في</p>
+                </div>
+                
+                <div class="sig-grid" style="justify-content: flex-end;">
+                    <div class="sig-box admin" style="width: 50%;">
+                        <p class="sig-title ar">توقيع وختم الإدارة</p>
+                        <p class="sig-title fr">Signature et Cachet de l'Administration</p>
+                    </div>
+                </div>
+            </div>
+             <div class="doc-footer">
+                <p>CFPS AZILAL - Document administratif interne</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expulsion Report Template (Tard/Radiation) -->
+    <div id="tardTemplate" class="iltizam-print-container">
+        <div class="iltizam-page">
+            <!-- Header -->
+            <div class="header-section">
+                <div class="logo-box">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQDKWaa7VfQfQHughbUupyibbhKv9_C2RHcEg&s" alt="OFPPT Logo" class="ofppt-logo-print">
+                </div>
+                <div class="header-titles">
+                    <h4 class="ar">المملكة المغربية</h4>
+                    <h5 class="fr">ROYAUME DU MAROC</h5>
+                    <div class="divider-line"></div>
+                    <h4 class="ar">مكتب التكوين المهني وإنعاش الشغل</h4>
+                    <h5 class="fr">Office de la Formation Professionnelle<br>et de la Promotion du Travail</h5>
+                    <h4 class="ar" style="margin-top:10px;">مكتب التكوين المهني وإنعاش الشغل بأزيلال</h4>
+                    <h5 class="fr">CFPS AZILAL</h5>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="document-title" style="border: 2px solid black; padding: 10px; margin-bottom: 30px; background: #eee;">
+                <h1>قرار التشطيب النهائي</h1>
+                <h2>DÉCISION D'EXCLUSION DÉFINITIVE</h2>
+            </div>
+
+            <!-- Content -->
+            <div class="legal-text" style="font-size: 14pt;">
+                <p class="ar" style="direction: rtl; text-align: right; margin-bottom: 20px;">
+                    بناءً على القانون الداخلي للمؤسسة، ونظراً لغياب المتدرب(ة):
+                </p>
+                <div style="text-align: center; margin: 10px 0;">
+                    <h2 id="tardStudentName" class="data-inject">........</h2>
+                </div>
+                
+                <p class="ar" style="direction: rtl; text-align: right; margin-bottom: 20px;">
+                    المسجل(ة) بمجموعة: <span id="tardClass" class="bold-highlight data-inject">........</span>
+                </p>
+
+                <div style="margin: 30px 0; border-bottom: 1px dotted black;"></div>
+
+                <p class="ar" style="direction: rtl; text-align: right; font-weight: bold; line-height: 2;">
+                    حيث أن المعني(ة) بالأمر قد تجاوز(ت) مجموع ساعات الغياب المسموح بها قانونياً، بجموع قدره <span id="tardHours" style="border:1px solid black; padding:2px 5px;">..</span> ساعة.
+                    <br><br>
+                    وبالرغم من الإشعارات السابقة (التزام، مجلس تأديبي)، لم يستأنف التكوين.
+                    <br><br>
+                    لــذا، تقرر التشطيب عليه(ا) بصفة نهائية من لوائح المتدربين بالمؤسسة ابتداءً من تاريخه.
+                </p>
+
+                <div style="margin: 30px 0; border-bottom: 1px dotted black;"></div>
+
+                <p class="fr" style="text-align: left;">
+                    Conformément au règlement intérieur, suite à l'absence injustifiée du stagiaire susmentionné(e) ayant cumulé un total de <span id="tardHoursFR" class="bold-highlight">..</span> heures.
+                    <br>
+                    <strong>DÉCISION:</strong> Exclusion définitive (Radiation) des listes de l'établissement.
+                </p>
+                
+                <div style="margin: 20px 0; border: 2px dashed #000; padding: 15px; background: #fff;">
+                    <h3 style="text-align: center; text-decoration: underline; margin-bottom: 10px;">إلتزام (طلب استعطاف) / DEMANDE DE RECOURS</h3>
+                    <p class="ar" style="direction: rtl; font-size: 12pt;">
+                        أنا الموقع أسفله، أعترف بارتكابي لهذه الغيابات وأطلب من المجلس منحي فرصة أخيرة، ملتزماً بعدم تكرار هذا السلوك واحترام القانون الداخلي.
+                    </p>
+                    <p class="fr" style="font-size: 11pt; font-style: italic;">
+                        Je reconnais ces absences et sollicite une dernière chance, m'engageant à ne plus récidiver et à respecter le règlement intérieur.
+                    </p>
+                    <div style="margin-top: 15px; text-align: left;">
+                        <p style="font-size: 10pt;"><strong>Signature du Stagiaire / توقيع المتدرب:</strong></p>
+                        <div style="height: 40px; border-bottom: 1px dotted #000;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Signatures -->
+            <div class="signatures-section" style="margin-top: 20px;">
+                <div class="date-location">
+                    <p>Fait à Azilal, le: <span id="tardDate"></span> :حرر بأزيلال في</p>
+                </div>
+                
+                <div class="sig-grid" style="justify-content: space-between;">
+                     <div class="sig-box" style="width: 40%; border: none; text-align: left;">
+                        <p class="sig-title fr">M. Le Directeur Régional (Information)</p>
+                         <p class="sig-title fr">M. Le tuteur (Information)</p>
+                    </div>
+                    <div class="sig-box admin" style="width: 40%;">
+                        <p class="sig-title ar">توقيع وختم المدير (بعد البت في الطلب)</p>
+                        <p class="sig-title fr">Décision Finale du Directeur</p>
+                    </div>
+                </div>
+            </div>
+             <div class="doc-footer">
+                <p>CFPS AZILAL - Décision administrative irrévocable</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Last Chance Template (Ist3taf / Akhir Forsa) -->
+    <div id="lastChanceTemplate" class="iltizam-print-container">
+        <div class="iltizam-page">
+            <!-- Header -->
+            <div class="header-section">
+                <div class="logo-box">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQDKWaa7VfQfQHughbUupyibbhKv9_C2RHcEg&s" alt="OFPPT Logo" class="ofppt-logo-print">
+                </div>
+                <div class="header-titles">
+                    <h4 class="ar">المملكة المغربية</h4>
+                    <h5 class="fr">ROYAUME DU MAROC</h5>
+                    <div class="divider-line"></div>
+                    <h4 class="ar">مكتب التكوين المهني وإنعاش الشغل</h4>
+                    <h5 class="fr">Office de la Formation Professionnelle<br>et de la Promotion du Travail</h5>
+                    <h4 class="ar" style="margin-top:10px;">مكتب التكوين المهني وإنعاش الشغل بأزيلال</h4>
+                    <h5 class="fr">CFPS AZILAL</h5>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="document-title" style="border: 4px double black; padding: 15px; margin-bottom: 30px;">
+                <h1>إلـــتـــزام (فرصة أخيرة)</h1>
+                <h2>ENGAGEMENT DE DERNIÈRE CHANCE</h2>
+            </div>
+
+            <!-- Content -->
+            <div class="legal-text" style="font-size: 13pt;">
+                <p class="ar" style="direction: rtl; text-align: right; margin-bottom: 20px;">
+                    أنا الموقع(ة) أسفله:
+                </p>
+                <div class="form-grid">
+                    <div class="form-row">
+                        <div class="label-col"><p class="ar">المتدرب(ة):</p></div>
+                        <div class="value-col"><p class="fill-line"><span id="lcStudentName" class="data-inject"></span></p></div>
+                    </div>
+                </div>
+
+                <div class="text-block ar" style="border: 1px solid #ccc; padding: 15px; background: #fafafa;">
+                    <p>
+                        بناءً على قرار المجلس التأديبي القاضي بفصلي بسبب الغياب المتكرر، 
+                        والتمس من سيادتكم منحي <strong>فرصة أخيرة</strong> لاستدراك ما فاتني.
+                    </p>
+                    <p style="margin-top: 10px; font-weight: bold;">
+                        ألتزم بموجب هذا التعهد بعدم التغيب مرة أخرى واحترام جميع قوانين المؤسسة.
+                        وفي حالة أي غياب غير مبرر مستقبلاً، أقبل بقرار الفصل النهائي دون أي مطالبة.
+                    </p>
+                </div>
+
+                <div class="text-block fr" style="border: 1px solid #ccc; padding: 15px; background: #fafafa; margin-top: 20px;">
+                    <p>
+                        Suite à la décision du conseil de discipline concernant mon exclusion pour absences répétées,
+                        je sollicite votre bienveillance pour m'accorder une <strong>DERNIÈRE CHANCE</strong>.
+                    </p>
+                    <p style="margin-top: 10px; font-weight: bold;">
+                        Par la présente, je m'engage solennellement à ne plus m'absenter et à respecter le règlement intérieur.
+                        En cas de nouvelle absence non justifiée, j'accepte l'exclusion définitive sans aucune réclamation.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Signatures -->
+            <div class="signatures-section" style="margin-top: 40px;">
+                <div class="date-location">
+                    <p>Fait à Azilal, le: <span id="lcDate"></span> :حرر بأزيلال في</p>
+                </div>
+                
+                <div class="sig-grid">
+                    <div class="sig-box">
+                        <p class="sig-title ar">توقيع المتدرب(ة)</p>
+                        <p class="sig-title fr">Signature du Stagiaire</p>
+                        <p class="read-approved">Lu et approuvé</p>
+                    </div>
+                    <div class="sig-box">
+                        <p class="sig-title ar">توقيع ولي الأمر</p>
+                        <p class="sig-title fr">Signature du Tuteur</p>
+                        <p class="read-approved">Lu et approuvé</p>
+                    </div>
+                    <div class="sig-box admin">
+                        <p class="sig-title ar">موافقة المدير (مشروط)</p>
+                        <p class="sig-title fr">Accord Conditionnel du Directeur</p>
+                    </div>
+                </div>
+            </div>
+             <div class="doc-footer">
+                <p>CFPS AZILAL - Document d'engagement exceptionnel</p>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
